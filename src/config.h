@@ -64,6 +64,15 @@ typedef struct {
     DAVRODS_TMPFILE_ROLLBACK_ON,
   } tmpfile_rollback;
 
+  enum {
+    DAVRODS_CHECKSUM_ON_WRITE_OFF = 1,
+    DAVRODS_CHECKSUM_ON_WRITE_ON,
+  } checksum_on_write;
+
+  // Only register checksums on write for objects up to this size in bytes.
+  // 0 = unset (no limit), -1 = explicitly no limit.
+  apr_off_t checksum_on_write_max_size;
+
   const char *locallock_lockdb_path;
 
   davrods_auth_scheme_t rods_auth_scheme;
