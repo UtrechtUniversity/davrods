@@ -751,8 +751,8 @@ static dav_error *dav_repo_open_stream(const dav_resource *resource,
     // Think up a semi-random filename that's unlikely to exist in this
     // directory.
     int cheapsum = 0;
-    for (const char *c = resource->uri; c; c++)
-      cheapsum += 1 << *c;
+    for (const char *c = resource->uri; *c; c++)
+      cheapsum += (unsigned char)*c;
 
     // Get the path to the parent directory.
     // TODO: Statting the parent collection is overkill, create a separate
