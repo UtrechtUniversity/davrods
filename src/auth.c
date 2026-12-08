@@ -464,6 +464,15 @@ authn_status check_rods(request_rec *r, const char *username,
           r, // Dummy pointer, just need anything that isn't NULL.
           "davrods_request_was_basic_authed", apr_pool_cleanup_null, r->pool);
 
+    } else if (r->main) {
+      // In case a subrequest such as the Destination of a COPY or MOVE
+      // operation needs a different iRODS connection and authentication, e.g.,
+      // researcher -> anonymous. The main request still uses the current login
+      // in this pool, so refuse instead of clearing it.
+      ap_log_rerror(APLOG_MARK, APLOG_ERR, APR_SUCCESS, r,
+                    "Refusing to switch iRODS connection within a subrequest");
+      return AUTH_GENERAL_ERROR;
+
     } else {
       // No! We need to reauthenticate to iRODS for the new user. Clean
       // up the resources of the current iRODS connection first.
