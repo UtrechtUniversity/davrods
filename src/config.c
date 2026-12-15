@@ -74,6 +74,7 @@ const davrods_dir_conf_t default_config = {
     .rods_rx_buffer_size = 4 * 1024 * 1024,
 
     .tmpfile_rollback = DAVRODS_TMPFILE_ROLLBACK_OFF,
+    .checksum_on_write = DAVRODS_CHECKSUM_ON_WRITE_OFF,
     .locallock_lockdb_path = "/var/lib/davrods/lockdb_locallock",
 
     .anonymous_mode = DAVRODS_ANONYMOUS_MODE_OFF,
@@ -131,6 +132,8 @@ void *davrods_merge_dir_config(apr_pool_t *p, void *_parent, void *_child) {
   MERGE(rods_rx_buffer_size);
 
   MERGE(tmpfile_rollback);
+  MERGE(checksum_on_write);
+  MERGE(checksum_on_write_max_size);
   MERGE(locallock_lockdb_path);
 
   MERGE(anonymous_mode);
@@ -293,6 +296,81 @@ static const char *cmd_davrodstmpfilerollback(cmd_parms *cmd, void *config,
     return "This directive accepts only 'On' and 'Off' values";
   }
 
+  return NULL;
+}
+
+static const char *cmd_davrodschecksumonwrite(cmd_parms *cmd, void *config,
+                                              const char *arg1) {
+  davrods_dir_conf_t *conf = (davrods_dir_conf_t *)config;
+
+  if (!strcasecmp(arg1, "on") || !strcasecmp(arg1, "yes")) {
+    conf->checksum_on_write = DAVRODS_CHECKSUM_ON_WRITE_ON;
+  } else if (!strcasecmp(arg1, "off") || !strcasecmp(arg1, "no")) {
+    conf->checksum_on_write = DAVRODS_CHECKSUM_ON_WRITE_OFF;
+  } else {
+    return "This directive accepts only 'On' and 'Off' values";
+  }
+
+  return NULL;
+}
+
+static const char *cmd_davrodschecksumonwritemaxsize(cmd_parms *cmd,
+                                                     void *config,
+                                                     const char *arg1) {
+  davrods_dir_conf_t *conf = (davrods_dir_conf_t *)config;
+
+  // A number of bytes with an optional binary suffix: K, M, G or T
+  // (case-insensitive, an optional trailing 'B' or 'iB' is accepted).
+  // 0 or 'Unlimited' removes the limit.
+  if (!strcasecmp(arg1, "unlimited")) {
+    conf->checksum_on_write_max_size = -1;
+    return NULL;
+  }
+
+  char *end = NULL;
+  apr_off_t value = 0;
+  if (apr_strtoff(&value, arg1, &end, 10) != APR_SUCCESS || value < 0 ||
+      end == arg1)
+    return "This directive accepts a size such as 0, 65536, 512M or 4G";
+
+  apr_int64_t mult = 1;
+  switch (*end) {
+  case '\0':
+    break;
+  case 'k':
+  case 'K':
+    mult = 1LL << 10;
+    end++;
+    break;
+  case 'm':
+  case 'M':
+    mult = 1LL << 20;
+    end++;
+    break;
+  case 'g':
+  case 'G':
+    mult = 1LL << 30;
+    end++;
+    break;
+  case 't':
+  case 'T':
+    mult = 1LL << 40;
+    end++;
+    break;
+  default:
+    return "This directive accepts a size such as 0, 65536, 512M or 4G";
+  }
+  if (*end == 'i' || *end == 'I')
+    end++;
+  if (*end == 'b' || *end == 'B')
+    end++;
+  if (*end != '\0')
+    return "This directive accepts a size such as 0, 65536, 512M or 4G";
+
+  if (value > APR_INT64_MAX / mult)
+    return "Please check if your checksum size limit is sane";
+
+  conf->checksum_on_write_max_size = value == 0 ? -1 : value * mult;
   return NULL;
 }
 
@@ -466,6 +544,14 @@ const command_rec davrods_directives[] = {
                   cmd_davrodstmpfilerollback, NULL, ACCESS_CONF,
                   "Support PUT rollback through the use of temporary files on "
                   "the target iRODS resource"),
+    AP_INIT_TAKE1(DAVRODS_CONFIG_PREFIX "ChecksumOnWrite",
+                  cmd_davrodschecksumonwrite, NULL, ACCESS_CONF,
+                  "When On, iRODS computes and registers the checksum of a "
+                  "data object when DavRODS closes it after a write or copy"),
+    AP_INIT_TAKE1(DAVRODS_CONFIG_PREFIX "ChecksumOnWriteMaxSize",
+                  cmd_davrodschecksumonwritemaxsize, NULL, ACCESS_CONF,
+                  "Largest object (e.g. 512M, 4G; 0 = no limit) for which "
+                  "ChecksumOnWrite registers a checksum at write time"),
     AP_INIT_TAKE1(
         DAVRODS_CONFIG_PREFIX "LockDB", cmd_davrodslockdb, NULL, ACCESS_CONF,
         "Lock database location, used by the davrods-locallock DAV provider"),

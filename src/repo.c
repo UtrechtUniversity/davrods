@@ -723,6 +723,68 @@ static int dav_repo_is_parent_resource(const dav_resource *parent,
          path_child[pathlen_parent] == '/';
 }
 
+// Decide whether DavrodsChecksumOnWrite applies to an object that will be
+// `size` bytes after this operation (-1 if unknown).
+static int checksum_on_write_wanted(const dav_resource *resource,
+                                    apr_off_t size) {
+  if (DAVRODS_CONF(resource->info->conf, checksum_on_write) !=
+      DAVRODS_CHECKSUM_ON_WRITE_ON)
+    return 0;
+
+  apr_off_t max =
+      DAVRODS_CONF(resource->info->conf, checksum_on_write_max_size);
+  if (max <= 0)
+    return 1; // No limit.
+
+  // An unknown size (e.g. a chunked upload without Content-Length) counts as
+  // too large: the object is then handled as without this option, so a
+  // site's own checksum policy (such as a delayed rule) still covers it.
+  return size >= 0 && size <= max;
+}
+
+static apr_off_t header_size(request_rec *r, const char *name) {
+  const char *value = apr_table_get(r->headers_in, name);
+  apr_off_t size;
+  char *end;
+  if (!value || apr_strtoff(&size, value, &end, 10) != APR_SUCCESS || *end ||
+      end == value || size < 0)
+    return -1;
+  return size;
+}
+
+// The size an object will have after this PUT, or -1 if it is not known
+// before the body has been received.
+static apr_off_t put_result_size(const dav_resource *resource,
+                                 dav_stream_mode mode) {
+  request_rec *r = resource->info->r;
+  apr_off_t body = header_size(r, "Content-Length");
+  if (body < 0)
+    // macOS Finder (webdavfs) sends every PUT with chunked transfer encoding
+    // and announces the size in this header instead.
+    body = header_size(r, "X-Expected-Entity-Length");
+
+  if (mode == DAV_MODE_WRITE_TRUNC)
+    return body;
+
+  // Partial write (Content-Range: bytes <first>-<last>/<total or *>).
+  // iRODS hashes the whole replica, so what matters is the resulting size:
+  // the larger of the current size and the end of the written range.
+  const char *range = apr_table_get(r->headers_in, "Content-Range");
+  apr_off_t first, last;
+  if (!range || strncasecmp(range, "bytes ", 6))
+    return -1;
+  char *end;
+  if (apr_strtoff(&first, range + 6, &end, 10) != APR_SUCCESS || *end != '-')
+    return -1;
+  if (apr_strtoff(&last, end + 1, &end, 10) != APR_SUCCESS || last < first)
+    return -1;
+
+  apr_off_t current = resource->exists && resource->info->stat
+                          ? (apr_off_t)resource->info->stat->objSize
+                          : 0;
+  return last + 1 > current ? last + 1 : current;
+}
+
 static dav_error *dav_repo_open_stream(const dav_resource *resource,
                                        dav_stream_mode mode,
                                        dav_stream **result_stream) {
@@ -797,6 +859,16 @@ static dav_error *dav_repo_open_stream(const dav_resource *resource,
     if (res && strlen(res))
       addKeyVal(&open_params->condInput, DEST_RESC_NAME_KW, res);
   }
+
+  // With DavrodsChecksumOnWrite, ask iRODS to compute and register the
+  // checksum of the whole replica when the object is closed. This covers new
+  // objects, truncating overwrites, and partial writes (Content-Range PUTs
+  // opened without O_TRUNC), since the server hashes the full replica at
+  // close time and not only the bytes that were written.
+  // The flag can only be set here, before the body arrives, so the size
+  // limit is checked against the size announced by the client.
+  if (checksum_on_write_wanted(resource, put_result_size(resource, mode)))
+    addKeyVal(&open_params->condInput, REG_CHKSUM_KW, "");
 
   strcpy(stream->open_params.objPath, stream->write_path);
 
@@ -1708,6 +1780,14 @@ static dav_error *dav_copy_walk_callback(dav_walk_resource *wres,
     strcpy(obj_dst->objPath, dst_path);
 
     addKeyVal(&obj_dst->condInput, FORCE_FLAG_KW, "");
+
+    // Register a checksum on the new copy as well, so that a COPY never
+    // produces an object without one.
+    if (checksum_on_write_wanted(resource,
+                                 resource->info->stat
+                                     ? (apr_off_t)resource->info->stat->objSize
+                                     : -1))
+      addKeyVal(&obj_dst->condInput, REG_CHKSUM_KW, "");
 
     int status = rcDataObjCopy(resource->info->rods_conn, &copy_params);
     if (status < 0) {
