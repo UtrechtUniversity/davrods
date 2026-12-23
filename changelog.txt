@@ -1,3 +1,25 @@
+* Thu Dec 24 2026 Sietse Snel - 5.1.0-1.6.0-1
+  - Fix an issue where PUT requests resulted in a crash when DavrodsTmpfileRollback
+    was enabled
+  - Change the default setting of DavrodsForceDownload from "Off" to "On",
+    since the new default value is safer (i.e. it prevents security issues due to
+    rendering hosted content in the browser).
+  - Add a Content Security Policy (CSP) in the example Apache configuration files
+    to reduce security risks related to (among other things) cross-site scripting
+    attacks. We recommend that technical administrators use this CSP (or your
+    own similar version), especially if DavrodsForceDownload is set to "Off".
+  - Refuse iRODS connection switch in subrequests to prevent a
+    use-after-free issue in particular configurations.
+  - Add list of configuration files to Debian package config, so that
+    configuration files don't get overwritten by default on package updates.
+  - Add WebDAV test suite
+
+  Acknowledgement: we would like to thank Luigi Colluto for reporting security
+  issues that were fixed in this release.
+
+* Mon Nov 9 2026 Dylan Fu - 5.1.0-1.5.4-1
+  - Now supports iRODS 5.1.0 client libraries
+
 * Thu Oct 23 2025 Costanza Laudisa - 5.0.2-1.5.4-1
   - Now supports iRODS 5.0.2 client libraries
   - Improve HTTP error codes when user lacks writing rights
