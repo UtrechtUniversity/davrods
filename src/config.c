@@ -94,7 +94,7 @@ const davrods_dir_conf_t default_config = {
     .html_head = "",
     .html_header = "",
     .html_footer = "",
-    .force_download = DAVRODS_FORCE_DOWNLOAD_OFF,
+    .force_download = DAVRODS_FORCE_DOWNLOAD_ON,
 };
 
 void *davrods_create_dir_config(apr_pool_t *p, char *dir) {
