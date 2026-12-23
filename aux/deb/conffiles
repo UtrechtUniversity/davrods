@@ -1,0 +1,8 @@
+/etc/apache2/irods/README.md
+/etc/apache2/irods/footer.html
+/etc/apache2/irods/head.html
+/etc/apache2/irods/header.html
+/etc/apache2/irods/irods_environment.json
+/etc/apache2/mods-available/davrods.load
+/etc/apache2/sites-available/davrods-anonymous-vhost.conf
+/etc/apache2/sites-available/davrods-vhost.conf
