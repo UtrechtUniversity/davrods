@@ -4,9 +4,9 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 # Application settings
 ARG TAG=irods-5
-ENV IRODS_VERSION="5.0.2-0~noble"
-ENV IRODS_PLUS_VERSION="5.0.1-0+5.0.2~noble"
-ENV IRODS_MSVC_IRODS_VERSION="5.0.2"
+ENV IRODS_VERSION="5.1.0-0~noble"
+ENV IRODS_PLUS_VERSION="5.0.2-0+5.1.0~noble"
+ENV IRODS_MSVC_IRODS_VERSION="5.1.0"
 ENV APT_REPO_CONFIG="deb [arch=amd64] https://packages.irods.org/apt/ noble main"
 ENV APT_IRODS_REPO_SIGNING_KEY_LOC="https://packages.irods.org/irods-signing-key.asc"
 ENV DEBIAN_FRONTEND="noninteractive"
@@ -54,7 +54,7 @@ RUN useradd -d /var/lib/irods irods && \
     do echo "Installing package ${package} and its dependencies ..."; \
        apt-get -y install "$package=${IRODS_VERSION}" ; \
     done && \
-    for package in irods-rule-engine-plugin-python irods-rule-engine-plugin-indexing irods-rule-engine-plugin-elasticsearch; \
+    for package in irods-rule-engine-plugin-python ; \
     do echo "Installing package ${package} and its dependencies ..."; \
        apt-get -y install "$package=${IRODS_PLUS_VERSION}";  \
        done
