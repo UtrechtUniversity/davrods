@@ -93,10 +93,10 @@ echo "provider.davrods" | python3 /var/lib/irods/scripts/setup_irods.py --json_c
 INSTALL_TIMESTAMP=$(date -u +'%Y-%m-%dT%H:%M:%S.000000Z')
 cat > /var/lib/irods/version.json << VERSION
 {
-    "catalog_schema_version": 12,
-    "commit_id": "e16f20424192f24db2dcc3dbaaa95cee0334a2b6",
+    "catalog_schema_version": 13,
+    "commit_id": "e85b069e03451ebca934ba1be23696f3db09a45e",
     "installation_time": "$INSTALL_TIMESTAMP",
-    "irods_version": "5.0.2",
+    "irods_version": "5.1.0",
     "schema_name": "version",
     "schema_version": "v5"
 }
